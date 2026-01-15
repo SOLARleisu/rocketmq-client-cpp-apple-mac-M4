@@ -15,6 +15,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+#rm -fr ./bin tmp*
+# ./install_aclocal_autoconf_automake_libtool_pkg-config.sh
+
 basepath=$(
   cd $(dirname $0)
   pwd
@@ -29,9 +32,10 @@ declare fname_openssl="openssl*.tar.gz"
 declare fname_libevent="libevent*.zip"
 declare fname_jsoncpp="jsoncpp*.zip"
 declare fname_boost="boost*.tar.gz"
-declare fname_openssl_down="openssl-1.1.1d.tar.gz"
+declare fname_openssl_down="openssl-1.1.1u.tar.gz"
 declare fname_libevent_down="release-2.1.11-stable.zip"
 declare fname_jsoncpp_down="0.10.7.zip"
+# declare fname_jsoncpp_down="1.9.6.zip"
 declare fname_boost_down="1.78.0/boost_1_78_0.tar.gz"
 
 PrintParams() {
@@ -157,7 +161,7 @@ PrintParams() {
 
 Prepare() {
   if [ -e ${down_dir} ]; then
-    echo "${down_dir} exists"
+    echo "${down_dir} is exist"
     #cd ${down_dir}
     #ls |grep -v ${fname_libevent} |grep -v ${fname_jsoncpp} | grep -v ${fname_boost} |xargs rm -rf
   else
@@ -182,21 +186,21 @@ Prepare() {
   fi
 
   if [ -e ${build_dir} ]; then
-    echo "${build_dir} exists"
+    echo "${build_dir} is exist"
     #rm -rf ${build_dir}/*
   else
     mkdir -p ${build_dir}
   fi
 
   if [ -e ${packet_dir} ]; then
-    echo "${packet_dir} exists"
+    echo "${packet_dir} is exist"
     #rm -rf ${packet_dir}/*
   else
     mkdir -p ${packet_dir}
   fi
 
   if [ -e ${install_lib_dir} ]; then
-    echo "${install_lib_dir} exists"
+    echo "${install_lib_dir} is exist"
   else
     mkdir -p ${install_lib_dir}
   fi
@@ -210,11 +214,12 @@ BuildOpenSSL() {
 
   cd ${down_dir}
   if [ -e ${fname_openssl} ]; then
-    echo "${fname_openssl} exists"
+    echo "${fname_openssl} is exist"
   else
-    wget https://www.openssl.org/source/old/1.1.1/${fname_openssl_down} -O ${fname_openssl_down} --no-check-certificate
+    wget https://www.openssl.org/source/${fname_openssl_down} -O ${fname_openssl_down}
   fi
   tar -zxvf ${fname_openssl} &> unzipopenssl.txt
+
   if [ $? -ne 0 ]; then
     exit 1
   fi
@@ -225,10 +230,18 @@ BuildOpenSSL() {
     exit 1
   fi
   echo "build openssl static #####################"
+  local openssl_config_cmd=("./config")
+  if test "$(uname)" = "Darwin"; then
+    if [ "$(uname -m)" = "arm64" ]; then
+      openssl_config_cmd=("./Configure" "darwin64-arm64-cc")
+    else
+      openssl_config_cmd=("./Configure" "darwin64-x86_64-cc")
+    fi
+  fi
   if [ $verbose -eq 0 ]; then
-    ./config shared CFLAGS=-fPIC CPPFLAGS=-fPIC --prefix=${install_lib_dir} --openssldir=${install_lib_dir} &> opensslconfig.txt
+    "${openssl_config_cmd[@]}" no-tests shared CFLAGS="-fPIC" CPPFLAGS="-fPIC" --prefix=${install_lib_dir} --openssldir=${install_lib_dir} &> opensslconfig.txt
   else
-    ./config shared CFLAGS=-fPIC CPPFLAGS=-fPIC --prefix=${install_lib_dir} --openssldir=${install_lib_dir}
+    "${openssl_config_cmd[@]}" no-tests shared CFLAGS="-fPIC" CPPFLAGS="-fPIC" --prefix=${install_lib_dir} --openssldir=${install_lib_dir}
   fi
   if [ $? -ne 0 ]; then
     exit 1
@@ -256,7 +269,7 @@ BuildLibevent() {
 
   cd ${down_dir}
   if [ -e ${fname_libevent} ]; then
-    echo "${fname_libevent} exists"
+    echo "${fname_libevent} is exist"
   else
     wget https://github.com/libevent/libevent/archive/${fname_libevent_down} -O libevent-${fname_libevent_down}
   fi
@@ -276,9 +289,9 @@ BuildLibevent() {
   fi
   echo "build libevent static #####################"
   if [ $verbose -eq 0 ]; then
-    ./configure --enable-static=yes --enable-shared=no CFLAGS="-fPIC -I${install_lib_dir}/include" CPPFLAGS="-fPIC -I${install_lib_dir}/include" LDFLAGS="-L${install_lib_dir}/lib" --prefix=${install_lib_dir} &> libeventconfig.txt
+    ./configure --enable-static=yes --enable-shared=no --disable-samples --disable-libevent-regress CFLAGS="-fPIC -I${install_lib_dir}/include" CPPFLAGS="-fPIC -I${install_lib_dir}/include" LDFLAGS="-L${install_lib_dir}/lib" --prefix=${install_lib_dir} &> libeventconfig.txt
   else
-    ./configure --enable-static=yes --enable-shared=no CFLAGS="-fPIC -I${install_lib_dir}/include" CPPFLAGS="-fPIC -I${install_lib_dir}/include" LDFLAGS="-L${install_lib_dir}/lib" --prefix=${install_lib_dir}
+    ./configure --enable-static=yes --enable-shared=no --disable-samples --disable-libevent-regress CFLAGS="-fPIC -I${install_lib_dir}/include" CPPFLAGS="-fPIC -I${install_lib_dir}/include" LDFLAGS="-L${install_lib_dir}/lib" --prefix=${install_lib_dir}
   fi
   if [ $? -ne 0 ]; then
     exit 1
@@ -305,7 +318,7 @@ BuildJsonCPP() {
   cd ${down_dir}
 
   if [ -e ${fname_jsoncpp} ]; then
-    echo "${fname_jsoncpp} exists"
+    echo "${fname_jsoncpp} is exist"
   else
     wget https://github.com/open-source-parsers/jsoncpp/archive/${fname_jsoncpp_down} -O jsoncpp-${fname_jsoncpp_down}
   fi
@@ -323,9 +336,9 @@ BuildJsonCPP() {
   echo "build jsoncpp static ######################"
   if [ $verbose -eq 0 ]; then
     echo "build jsoncpp without detail log."
-    cmake .. -DCMAKE_CXX_FLAGS=-fPIC -DBUILD_STATIC_LIBS=ON -DBUILD_SHARED_LIBS=OFF -DCMAKE_INSTALL_PREFIX=${install_lib_dir} &> jsoncppbuild.txt
+    cmake .. -DCMAKE_CXX_FLAGS=-fPIC -DBUILD_STATIC_LIBS=ON -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTS=OFF -DJSONCPP_WITH_TESTS=OFF -DJSONCPP_WITH_POST_BUILD_UNITTEST=OFF -DCMAKE_INSTALL_PREFIX=${install_lib_dir} &> jsoncppbuild.txt
   else
-    cmake .. -DCMAKE_CXX_FLAGS=-fPIC -DBUILD_STATIC_LIBS=ON -DBUILD_SHARED_LIBS=OFF -DCMAKE_INSTALL_PREFIX=${install_lib_dir}
+    cmake .. -DCMAKE_CXX_FLAGS=-fPIC -DBUILD_STATIC_LIBS=ON -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTS=OFF -DJSONCPP_WITH_TESTS=OFF -DJSONCPP_WITH_POST_BUILD_UNITTEST=OFF -DCMAKE_INSTALL_PREFIX=${install_lib_dir}
   fi
   if [ $? -ne 0 ]; then
     exit 1
@@ -342,7 +355,7 @@ BuildJsonCPP() {
   echo "build jsoncpp success."
   if [ ! -f ${install_lib_dir}/lib/libjsoncpp.a ]; then
     echo " ./bin/lib directory is not libjsoncpp.a"
-    cp ${install_lib_dir}/lib/x86_64-linux-gnu/libjsoncpp.a ${install_lib_dir}/lib/
+    cp ${install_lib_dir}/lib/$(uname- m)-linux-gnu/libjsoncpp.a ${install_lib_dir}/lib/
   fi
 }
 
@@ -354,9 +367,9 @@ BuildBoost() {
 
   cd ${down_dir}
   if [ -e ${fname_boost} ]; then
-    echo "${fname_boost} exists"
+    echo "${fname_boost} is exist"
   else
-    wget http://sourceforge.net/projects/boost/files/boost/${fname_boost_down} --no-check-certificate
+    wget http://sourceforge.net/projects/boost/files/boost/${fname_boost_down}
   fi
   tar -zxvf ${fname_boost} &> unzipboost.txt
   boost_dir=$(ls | grep ^boost | grep .*[^gz]$)
@@ -372,9 +385,18 @@ BuildBoost() {
   pwd
   if [ $verbose -eq 0 ]; then
     echo "build boost without detail log."
-    ./b2 -j$cpu_num cflags=-fPIC cxxflags=-fPIC --with-atomic --with-thread --with-system --with-chrono --with-date_time --with-log --with-regex --with-serialization --with-filesystem --with-locale --with-iostreams threading=multi link=static release install --prefix=${install_lib_dir} &> boostbuild.txt
+    if [ "$(uname -m)" = "aarch64" ] || [ "$(uname -m)" = "arm64" ]; then
+      ./b2 -j$cpu_num cflags=-fPIC cxxflags="-fPIC -Wno-enum-constexpr-conversion" --with-atomic --with-thread --with-system --with-chrono --with-date_time --with-log --with-regex --with-serialization --with-filesystem --with-locale --with-iostreams threading=multi link=static release install --prefix=${install_lib_dir} architecture=arm &> boostbuild.txt
+    else
+      ./b2 -j$cpu_num cflags=-fPIC cxxflags="-fPIC -Wno-enum-constexpr-conversion" --with-atomic --with-thread --with-system --with-chrono --with-date_time --with-log --with-regex --with-serialization --with-filesystem --with-locale --with-iostreams threading=multi link=static release install --prefix=${install_lib_dir} &> boostbuild.txt
+    fi
   else
-    ./b2 -j$cpu_num cflags=-fPIC cxxflags=-fPIC --with-atomic --with-thread --with-system --with-chrono --with-date_time --with-log --with-regex --with-serialization --with-filesystem --with-locale --with-iostreams threading=multi link=static release install --prefix=${install_lib_dir}
+    if [ "$(uname -m)" = "aarch64" ] || [ "$(uname -m)" = "arm64" ]; then
+      ./b2 -j$cpu_num cflags=-fPIC cxxflags="-fPIC -Wno-enum-constexpr-conversion" --with-atomic --with-thread --with-system --with-chrono --with-date_time --with-log --with-regex --with-serialization --with-filesystem --with-locale --with-iostreams threading=multi link=static release install --prefix=${install_lib_dir} architecture=arm
+    else
+      echo ./b2 -j$cpu_num cflags=-fPIC cxxflags="-fPIC -Wno-enum-constexpr-conversion" --with-atomic --with-thread --with-system --with-chrono --with-date_time --with-log --with-regex --with-serialization --with-filesystem --with-locale --with-iostreams threading=multi link=static release install --prefix=${install_lib_dir}
+      ./b2 -j$cpu_num cflags=-fPIC cxxflags="-fPIC -Wno-enum-constexpr-conversion" --with-atomic --with-thread --with-system --with-chrono --with-date_time --with-log --with-regex --with-serialization --with-filesystem --with-locale --with-iostreams threading=multi link=static release install --prefix=${install_lib_dir}
+    fi
   fi
   if [ $? -ne 0 ]; then
     exit 1
@@ -409,6 +431,15 @@ BuildRocketMQClient() {
   else
       ROCKETMQ_CMAKE_FLAG=$ROCKETMQ_CMAKE_FLAG" -DCMAKE_BUILD_TYPE=Release"
   fi
+      if test "$(uname)" = "Darwin" ; then
+        ROCKETMQ_CMAKE_FLAG=$ROCKETMQ_CMAKE_FLAG" -DCMAKE_CXX_FLAGS=\"-Wno-enum-constexpr-conversion\""
+        if [ "$(uname -m)" = "arm64" ]; then
+          ROCKETMQ_CMAKE_FLAG=$ROCKETMQ_CMAKE_FLAG" -DCMAKE_OSX_ARCHITECTURES=arm64"
+        fi
+      fi
+      if [ "$(uname -m)" = "aarch64" ] || [ "$(uname -m)" = "arm64" ]; then
+        ROCKETMQ_CMAKE_FLAG=$ROCKETMQ_CMAKE_FLAG" -DBUILD_FOR_ARM=ON"
+      fi
   cmake .. $ROCKETMQ_CMAKE_FLAG
   if [ $verbose -eq 0 ]; then
     echo "build rocketmq without detail log."
@@ -430,12 +461,12 @@ BuildGoogleTest() {
     return 0
   fi
   if [ -f ./bin/lib/libgtest.a ]; then
-    echo "GTest already exists, no need build"
+    echo "libgteest already exist no need build test"
     return 0
   fi
   cd ${down_dir}
   if [ -e release-1.8.1.tar.gz ]; then
-    echo "${fname_boost} exists"
+    echo "${fname_boost} is exist"
   else
     wget https://github.com/abseil/googletest/archive/release-1.8.1.tar.gz
   fi
